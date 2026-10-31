@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepSeek 峰谷时钟</title>
+<meta name="description" content="极简 DeepSeek 峰谷时钟：自动判断当前是峰还是谷，倒计时到下一次切换，并显示实时价格。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b0d10">
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%2322c55e'/%3E%3C/svg%3E">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --bg: #0b0d10;
+    --panel: #12151a;
+    --fg: #eef1f5;
+    --muted: #8a929e;
+    --line: #23272f;
+    --peak: #ff453a;
+    --off: #2fd35c;
+    --accent: var(--off);
+    color-scheme: dark;
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f7f8fa;
+      --panel: #ffffff;
+      --fg: #14171c;
+      --muted: #6b7280;
+      --line: #e6e8ec;
+      --peak: #e5342a;
+      --off: #12a150;
+      color-scheme: light;
+    }
+  }
+
+  body.peak { --accent: var(--peak); }
+  body.off  { --accent: var(--off); }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .clock {
+    width: 100%;
+    max-width: 27rem;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: var(--muted);
+  }
+
+  .link {
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+    white-space: nowrap;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+
+  .link:hover { color: var(--fg); border-color: var(--muted); }
+
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0 2px;
+    text-align: center;
+  }
+
+  .led {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow:
+      0 0 0 8px color-mix(in srgb, var(--accent) 15%, transparent),
+      0 0 44px color-mix(in srgb, var(--accent) 55%, transparent);
+    transition: background-color .25s ease, box-shadow .25s ease;
+  }
+
+  body.peak .led { animation: pulse 2.4s ease-in-out infinite; }
+
+  @keyframes pulse {
+    50% {
+      box-shadow:
+        0 0 0 15px color-mix(in srgb, var(--accent) 8%, transparent),
+        0 0 62px color-mix(in srgb, var(--accent) 75%, transparent);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body.peak .led { animation: none; }
+  }
+
+  .phase {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--accent);
+    line-height: 1.2;
+  }
+
+  .note {
+    margin: -6px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    min-height: 1em;
+  }
+
+  .count {
+    padding: 16px 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--panel);
+    text-align: center;
+  }
+
+  .label {
+    margin: 0 0 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .value {
+    margin: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: clamp(30px, 12vw, 42px);
+    font-weight: 700;
+    letter-spacing: .02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+
+  .when {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 1.2em;
+  }
+
+  details.prices {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+
+  details.prices > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    list-style: none;
+    padding: 2px 0;
+  }
+
+  details.prices > summary::-webkit-details-marker { display: none; }
+  details.prices > summary:hover { color: var(--fg); }
+
+  details.prices > summary::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform .2s ease;
+  }
+
+  details.prices[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 13px;
+    margin-top: 10px;
+  }
+
+  caption {
+    padding: 4px 0 6px;
+    text-align: left;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  th, td {
+    padding: 7px 4px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  th:first-child, td:first-child { text-align: left; }
+
+  thead th { font-size: 12px; color: var(--muted); }
+
+  tr.group th {
+    padding-top: 14px;
+    border-bottom: none;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    color: var(--fg);
+  }
+
+  tr.group th span {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  td.on { font-weight: 700; color: var(--accent); }
+  td.dim { color: var(--muted); }
+  th.on { color: var(--accent); }
+
+  .foot {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  .foot p { margin: 0; }
+  .foot a { color: inherit; }
+
+  .warn { color: #d9a300; }
+
+  @media (max-width: 360px) {
+    .led { width: 68px; height: 68px; }
+    .phase { font-size: 24px; }
+  }
+</style>
+</head>
+<body class="off">
+<main class="clock">
+  <header class="bar">
+    <h1 class="brand">DeepSeek 峰谷时钟</h1>
+    <a class="link" id="sourceLink" href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing"
+       target="_blank" rel="noopener">官方价格页 ↗</a>
+  </header>
+
+  <section class="hero">
+    <div class="led" id="led" aria-hidden="true"></div>
+    <p class="phase" id="phase" role="status">谷时段</p>
+    <p class="note" id="note"></p>
+  </section>
+
+  <section class="count">
+    <p class="label" id="countLabel">距离峰时段开始</p>
+    <p class="value" id="countValue">--:--:--</p>
+    <p class="when" id="countWhen"></p>
+  </section>
+
+  <details class="prices">
+    <summary id="priceSummary">价格（元 / 百万 tokens）</summary>
+    <table id="priceTable"></table>
+  </details>
+
+  <footer class="foot">
+    <p id="clocks"></p>
+    <p id="source"></p>
+    <p class="warn" id="warn" hidden></p>
+  </footer>
+</main>
+
+<script>/*__CLOCK_CORE__*/</script>
+<script>
+(function () {
+  'use strict';
+
+  var C = window.DSClockCore;
+  var el = {};
+  ['phase', 'note', 'countLabel', 'countValue', 'countWhen', 'priceTable',
+   'priceSummary', 'clocks', 'source', 'warn'].forEach(function (id) {
+    el[id] = document.getElementById(id);
+  });
+
+  var WEEKDAY = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  var isBeijingLocal = new Date().getTimezoneOffset() === -480;
+  var lastStatic = null;
+  var lastPhase = null;
+
+  function md(date) {
+    return (date.month < 10 ? '0' : '') + date.month + '-' + (date.day < 10 ? '0' : '') + date.day;
+  }
+
+  function whenText(st) {
+    var bj = C.beijingParts(st.next);
+    var text = '北京时间 ' + md(bj) + ' ' + WEEKDAY[bj.weekday] + ' ' + bj.hhmm;
+    if (!isBeijingLocal) {
+      text += '（本地 ' + new Date(st.next).toLocaleString('zh-CN', {
+        month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+      }) + '）';
+    }
+    return text;
+  }
+
+  function clocksText(now) {
+    var bj = C.beijingParts(now);
+    var text = '北京时间 ' + bj.ymd + ' ' + WEEKDAY[bj.weekday] + ' ' + bj.hhmmss;
+    if (!isBeijingLocal) {
+      text += ' · 本地 ' + new Date(now).toLocaleTimeString('zh-CN', { hour12: false });
+    }
+    return text;
+  }
+
+  function renderPrices(isPeak) {
+    var rows = [
+      ['cacheHit', '输入 · 缓存命中'],
+      ['cacheMiss', '输入 · 缓存未命中'],
+      ['output', '输出']
+    ];
+    var html =
+      '<caption>' + C.PRICING.unit + '</caption>' +
+      '<colgroup><col style="width:52%"><col style="width:24%"><col style="width:24%"></colgroup>' +
+      '<thead><tr><th></th>' +
+      '<th class="' + (isPeak ? '' : 'on') + '">谷</th>' +
+      '<th class="' + (isPeak ? 'on' : '') + '">峰</th></tr></thead>';
+
+    C.PRICING.models.forEach(function (model) {
+      html += '<tbody><tr class="group"><th colspan="3">' + model.name +
+        '<span>' + model.version + '</span></th></tr>';
+      rows.forEach(function (row) {
+        var price = model[row[0]];
+        html += '<tr><th>' + row[1] + '</th>' +
+          '<td class="' + (isPeak ? 'dim' : 'on') + '">' + price.off + '</td>' +
+          '<td class="' + (isPeak ? 'on' : 'dim') + '">' + price.peak + '</td></tr>';
+      });
+      html += '</tbody>';
+    });
+    el.priceTable.innerHTML = html;
+  }
+
+  function setFavicon(color) {
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>" +
+      "<circle cx='16' cy='16' r='13' fill='" + color + "'/></svg>";
+    var link = document.getElementById('favicon');
+    if (link) link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
+
+  function render() {
+    var now = Date.now();
+    var st = C.statusAt(now);
+    var isPeak = st.peak;
+
+    document.body.classList.toggle('peak', isPeak);
+    document.body.classList.toggle('off', !isPeak);
+
+    el.phase.textContent = isPeak ? '峰时段' : '谷时段';
+    el.note.textContent = C.reasonText(st);
+    el.countLabel.textContent = isPeak ? '距离谷时段开始' : '距离峰时段开始';
+    el.countValue.textContent = C.formatDuration(st.remaining);
+    el.countWhen.textContent = whenText(st);
+    el.clocks.textContent = clocksText(now);
+
+    var sig = (isPeak ? 'p' : 'o');
+    if (sig !== lastStatic) {
+      lastStatic = sig;
+      renderPrices(isPeak);
+      el.priceSummary.textContent = '价格 · ' + C.PRICING.unit;
+      el.source.textContent = '数据来源：DeepSeek 官方价格页 · 更新于 ' + C.PRICING.updated;
+      if (lastPhase !== sig) {
+        lastPhase = sig;
+        document.title = (isPeak ? '峰' : '谷') + ' · DeepSeek 峰谷时钟';
+        setFavicon(isPeak ? '#ff453a' : '#22c55e');
+      }
+    }
+
+    var warns = [];
+    if (st.missingYears.length) {
+      warns.push('缺少 ' + st.missingYears.join('、') + ' 年节假日数据，已按「工作日」估算');
+    }
+    el.warn.textContent = warns.join(' · ');
+    el.warn.hidden = warns.length === 0;
+  }
+
+  // 每秒刷新；从后台切回来时立刻补一次，避免显示过期倒计时。
+  render();
+  window.setInterval(render, 1000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) render();
+  });
+})();
+</script>
+</body>
+</html>

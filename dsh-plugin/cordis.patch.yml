@@ -1,0 +1,11 @@
+# dsh-peak-clock · bundle
+#
+# 一个纯前端插件：Host 半（index.js）是空壳，界面全在 Client 半（client.js）。
+# 仍然需要 bundle，是因为 Client 半必须由 package.json 里的 dsh.client 声明才会被加载。
+#
+# 界面两处：
+#   sidebar.footer.action —— 侧栏底部「空闲 44:12 / 高峰 1:20:03」状态位，点开是价格卡片
+#   settings.section      —— 设置页新增「DeepSeek 峰谷时钟」整页
+- insert:
+    - id: peak-clock
+      name: '@local/dsh-peak-clock'

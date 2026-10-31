@@ -1,0 +1,12 @@
+{
+  "name": "deepseek-peak-clock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DeepSeek 峰谷时钟：DSH 侧栏插件 + 独立网页，按官方规则判断峰/谷并倒计时",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node src/clock-core.test.cjs"
+  }
+}

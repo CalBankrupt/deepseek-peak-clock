@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head><meta charset="utf-8"><title>harness</title></head>
+<body>
+<pre id="out">running…</pre>
+<script>
+  window.__loadResult = null;
+  window.__slots = [];
+  window.__errors = [];
+
+  // 极简 React stub：只用来验证「组件函数能跑通、返回的元素树结构合法」
+  window.React = {
+    Fragment: 'fragment',
+    createElement(type, props) {
+      var children = Array.prototype.slice.call(arguments, 2);
+      if (type === undefined || type === null) throw new Error('createElement: type 为 ' + type);
+      return { type: type, props: props || {}, children: children };
+    },
+    useState(initial) {
+      return [typeof initial === 'function' ? initial() : initial, function () {}];
+    },
+    useEffect() {},
+    useRef(v) { return { current: v }; },
+  };
+
+  window.__ModuleLoader__ = {
+    load(plugin) {
+      try {
+        var mod = plugin.factory(function (name) {
+          if (name !== 'react') throw new Error('unexpected require: ' + name);
+          return window.React;
+        });
+        window.__mod = mod;
+        window.__loadResult = { ok: true, id: plugin.id, inject: mod.inject };
+      } catch (e) {
+        window.__loadResult = { ok: false, id: plugin.id, error: String((e && e.stack) || e) };
+      }
+    },
+  };
+</script>
+<script src="../dsh-plugin/client.js"></script>
+<script>
+  var out = [];
+  var r = window.__loadResult;
+  out.push('load: ' + (r && r.ok ? 'OK' : 'FAIL'));
+  if (r && !r.ok) out.push(r.error);
+  if (r && r.ok) out.push('inject: ' + JSON.stringify(r.inject));
+
+  var regs = [];
+  try {
+    window.__mod.apply({
+      slots: {
+        inject: function (name, fn) { window.__slots.push(name); fn(); },
+        register: function (cfg, comp) { regs.push({ cfg: cfg, comp: comp }); return comp; },
+      },
+    });
+    out.push('slots: ' + JSON.stringify(window.__slots));
+  } catch (e) {
+    out.push('apply FAIL: ' + ((e && e.stack) || e));
+  }
+
+  // 渲染检查：调用每个已注册组件一次，确认不抛错、元素树节点类型合法
+  function walk(node, depth) {
+    if (node === null || node === undefined) return 1;
+    if (typeof node === 'string' || typeof node === 'number') return 1;
+    if (Array.isArray(node)) return node.reduce(function (n, c) { return n + walk(c, depth + 1); }, 0);
+    if (typeof node.type !== 'string' && typeof node.type !== 'function') {
+      throw new Error('非法节点类型: ' + String(node.type));
+    }
+    var n = 1;
+    if (typeof node.type === 'function') {
+      // 函数组件（StatusLine / Countdown / PriceTable）单独展开
+      n += walk(node.type(node.props), depth + 1);
+    }
+    (node.children || []).forEach(function (c) { n += walk(c, depth + 1); });
+    return n;
+  }
+
+  regs.forEach(function (reg) {
+    try {
+      var tree = reg.comp({});
+      var count = walk(tree, 0);
+      out.push('render ' + reg.cfg.id + ' (' + reg.cfg.name + '): OK, ' + count + ' 个节点');
+
+      // 回归检查：侧栏状态位不能再用原生 title —— 它每秒重设会让浏览器
+      // 反复关闭/重开 tooltip，就是之前的频闪来源。悬停改由自绘浮层承担。
+      if (reg.cfg.name === 'sidebar.footer.action') {
+        var btn = (tree.children || [])[0];
+        if (!btn || btn.type !== 'button') throw new Error('侧栏状态位第一个子节点不是 button');
+        if ('title' in btn.props) throw new Error('button 上仍带 title 属性（会导致悬停频闪）');
+        if (typeof tree.props.onMouseEnter !== 'function') throw new Error('缺少 onMouseEnter');
+        if (typeof tree.props.onMouseLeave !== 'function') throw new Error('缺少 onMouseLeave');
+        // 触发一次进入：不抛错即可（stub 的 setState 不会真的重渲染）
+        tree.props.onMouseEnter();
+        out.push('hover 入口: OK（无 title，mouseenter 不抛错）');
+      }
+    } catch (e) {
+      out.push('render ' + reg.cfg.id + ' FAIL: ' + ((e && e.stack) || e));
+    }
+  });
+
+  // 价格表数据完整性
+  try {
+    var C = window.DSClockCore;
+    var st = C.statusAt(Date.now());
+    out.push('now: ' + (st.peak ? 'peak' : 'off') + ' remaining=' + C.formatDuration(st.remaining) +
+      ' next=' + C.beijingParts(st.next).ymd + ' ' + C.beijingParts(st.next).hhmm);
+    out.push('models: ' + C.PRICING.models.map(function (m) { return m.name; }).join(', '));
+  } catch (e) {
+    out.push('core FAIL: ' + ((e && e.stack) || e));
+  }
+
+  document.getElementById('out').textContent = out.join('\n');
+  document.title = (r && r.ok ? 'OK' : 'FAIL');
+</script>
+</body>
+</html>
+

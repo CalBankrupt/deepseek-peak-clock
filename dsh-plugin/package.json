@@ -1,0 +1,25 @@
+{
+  "name": "@local/dsh-peak-clock",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "在 DSH 侧栏与设置页显示 DeepSeek 峰谷时段、倒计时与价格",
+  "meta": {
+    "title": "DeepSeek 峰谷时钟",
+    "description": "侧栏底部显示当前是高峰还是空闲时段，点开可看倒计时与价格。纯本地计算，不联网。"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["slots"]
+    }
+  }
+}

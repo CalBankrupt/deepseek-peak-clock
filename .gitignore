@@ -1,0 +1,19 @@
+# 依赖（本项目零依赖，留着以防万一）
+node_modules/
+
+# 系统与编辑器垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# 本地备份与临时文件
+*.bak
+*.bak-*
+*.tmp
+*.log
+
+# 抓取/调试产物
+_shot/
+_scratch/
