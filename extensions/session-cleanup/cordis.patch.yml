@@ -1,0 +1,16 @@
+# dsh-session-cleanup · bundle
+#
+# 两层能力：
+#   Host 半（index.js）  —— 在 DSH 进程内起一个仅回环的 HTTP 服务：
+#                             GET  /list    会话列表（标题/目录/大小/归档状态）
+#                             POST /delete  彻底删除（正文目录 + 投影缓存 + 工作区引用）
+#                             POST /restore 取消归档
+#   Client 半（client.js）—— 在设置页新增一整页「会话清理」，表格 + 筛选 + 批量删除。
+#
+# 为什么 Host 半自己起 HTTP 而不用 DSH 的远程 API：
+#   DSH 没有「删除会话」的 seam（持久化层明确写了「不删除会话文件，seam 无删除接口」），
+#   也没有对应的 remote 方法；而 Client 半在桌面端跑在 dsh-app:// 协议下，
+#   直接 fetch 相对路径到不了 web 服务。独立回环端口是本地插件里已验证的做法。
+- insert:
+    - id: session-cleanup
+      name: '@local/dsh-session-cleanup'

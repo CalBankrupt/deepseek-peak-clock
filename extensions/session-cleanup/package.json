@@ -1,0 +1,25 @@
+{
+  "name": "@local/dsh-session-cleanup",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "设置页「会话清理」：表格列出本地会话并彻底删除（含已归档）",
+  "meta": {
+    "title": "会话清理",
+    "description": "在设置页新增一页，用表格管理本机会话：按归档/未归档筛选，彻底删除会话正文、投影缓存与工作区引用。"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["slots"]
+    }
+  }
+}

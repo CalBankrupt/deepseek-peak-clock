@@ -7,6 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
-    "test": "node src/clock-core.test.cjs"
+    "test": "node src/clock-core.test.cjs",
+    "test:session-cleanup": "node extensions/session-cleanup/test/host.test.mjs"
   }
 }
